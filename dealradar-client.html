@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="he">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DealRadar – מצא עסקאות נדל"ן לפני כולם</title>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #080c14;
+  --surface: #0d1520;
+  --surface2: #111d2e;
+  --border: rgba(255,255,255,0.07);
+  --green: #00e676;
+  --green2: #00c853;
+  --blue: #1565c0;
+  --text: #e8edf5;
+  --muted: rgba(232,237,245,0.45);
+  --danger: #ef5350;
+  --API: 'https://dealrader-server.fly.dev';
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{font-family:'Heebo',sans-serif;background:var(--bg);color:var(--text);direction:rtl;min-height:100vh;overflow-x:hidden;}
+
+/* ── NOISE TEXTURE ── */
+body::before{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");pointer-events:none;z-index:0;opacity:0.4;}
+
+/* ── NAV ── */
+nav{position:fixed;top:0;left:0;right:0;z-index:100;padding:18px 48px;display:flex;justify-content:space-between;align-items:center;background:rgba(8,12,20,0.8);backdrop-filter:blur(20px);border-bottom:1px solid var(--border);}
+.logo{font-size:22px;font-weight:900;letter-spacing:-0.5px;color:var(--green);}
+.logo span{color:var(--text);}
+.nav-btns{display:flex;gap:12px;}
+.btn{padding:10px 22px;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;font-family:'Heebo',sans-serif;transition:all 0.2s;border:none;}
+.btn-ghost{background:transparent;color:var(--text);border:1px solid var(--border);}
+.btn-ghost:hover{background:rgba(255,255,255,0.05);}
+.btn-primary{background:var(--green);color:#080c14;}
+.btn-primary:hover{background:var(--green2);transform:translateY(-1px);}
+.btn-sm{padding:8px 16px;font-size:13px;}
+
+/* ── PAGES ── */
+.page{display:none;min-height:100vh;padding-top:72px;}
+.page.active{display:block;}
+
+/* ── HERO ── */
+#page-home{position:relative;}
+.hero{min-height:calc(100vh - 72px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:60px 24px;position:relative;}
+.hero-glow{position:absolute;top:20%;left:50%;transform:translateX(-50%);width:700px;height:700px;background:radial-gradient(circle,rgba(0,230,118,0.06) 0%,transparent 65%);pointer-events:none;}
+.badge{display:inline-flex;align-items:center;gap:8px;background:rgba(0,230,118,0.08);border:1px solid rgba(0,230,118,0.2);color:var(--green);padding:8px 18px;border-radius:100px;font-size:13px;font-weight:500;margin-bottom:32px;animation:fadeUp 0.6s ease;}
+.pulse{width:7px;height:7px;background:var(--green);border-radius:50%;animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:0.4;transform:scale(1.4);}}
+h1{font-size:clamp(40px,7vw,80px);font-weight:900;line-height:1.05;letter-spacing:-2px;margin-bottom:24px;animation:fadeUp 0.7s ease 0.1s both;}
+h1 em{font-style:normal;color:var(--green);}
+.hero-sub{font-size:clamp(16px,2.5vw,20px);color:var(--muted);max-width:520px;line-height:1.7;margin-bottom:48px;animation:fadeUp 0.7s ease 0.2s both;}
+.hero-cta{display:flex;gap:14px;animation:fadeUp 0.7s ease 0.3s both;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(20px);}to{opacity:1;transform:translateY(0);}}
+
+/* ── ALERT CARD DEMO ── */
+.alert-demo{margin-top:64px;max-width:380px;background:var(--surface);border:1px solid rgba(0,230,118,0.15);border-radius:16px;padding:20px;text-align:right;animation:fadeUp 0.7s ease 0.4s both;position:relative;}
+.alert-demo::before{content:'התראה חדשה';position:absolute;top:-12px;right:20px;background:var(--green);color:#080c14;font-size:11px;font-weight:700;padding:4px 12px;border-radius:100px;}
+.alert-price{font-size:26px;font-weight:900;margin-bottom:4px;}
+.alert-loc{font-size:14px;color:var(--muted);margin-bottom:14px;}
+.alert-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.alert-stat{background:var(--surface2);border-radius:8px;padding:10px 14px;}
+.alert-stat-val{font-size:18px;font-weight:700;color:var(--green);}
+.alert-stat-label{font-size:11px;color:var(--muted);margin-top:2px;}
+
+/* ── STATS BAR ── */
+.stats-bar{display:flex;justify-content:center;gap:64px;padding:48px 24px;border-top:1px solid var(--border);border-bottom:1px solid var(--border);margin:0;}
+.stat-item{text-align:center;}
+.stat-num{font-size:36px;font-weight:900;color:var(--green);}
+.stat-label{font-size:13px;color:var(--muted);margin-top:4px;}
+
+/* ── FEATURES ── */
+.section{padding:80px 24px;max-width:960px;margin:0 auto;}
+.section-tag{font-size:12px;font-weight:700;color:var(--green);letter-spacing:2px;text-transform:uppercase;margin-bottom:12px;}
+.section-title{font-size:clamp(28px,4vw,44px);font-weight:900;letter-spacing:-1px;margin-bottom:48px;}
+.features-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px;}
+.feature{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:28px;transition:border-color 0.2s,transform 0.2s;}
+.feature:hover{border-color:rgba(0,230,118,0.2);transform:translateY(-3px);}
+.feature-icon{width:44px;height:44px;background:rgba(0,230,118,0.08);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;margin-bottom:18px;}
+.feature h3{font-size:17px;font-weight:700;margin-bottom:8px;}
+.feature p{font-size:14px;color:var(--muted);line-height:1.6;}
+
+/* ── PRICING ── */
+.pricing-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px;}
+.price-card{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:32px;position:relative;}
+.price-card.featured{border-color:rgba(0,230,118,0.35);background:rgba(0,230,118,0.03);}
+.popular{position:absolute;top:-13px;right:24px;background:var(--green);color:#080c14;font-size:11px;font-weight:800;padding:5px 14px;border-radius:100px;}
+.price-name{font-size:13px;color:var(--muted);margin-bottom:10px;}
+.price-amount{font-size:44px;font-weight:900;line-height:1;letter-spacing:-2px;}
+.price-amount small{font-size:16px;font-weight:400;color:var(--muted);}
+.price-features{margin:24px 0;display:flex;flex-direction:column;gap:10px;}
+.pf{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--muted);}
+.pf-check{color:var(--green);font-size:16px;}
+.price-btn{width:100%;padding:14px;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;font-family:'Heebo',sans-serif;transition:all 0.2s;border:none;}
+.price-btn.primary{background:var(--green);color:#080c14;}
+.price-btn.outline{background:transparent;color:var(--text);border:1px solid var(--border);}
+.price-btn:hover{transform:translateY(-1px);filter:brightness(1.1);}
+
+/* ── AUTH MODAL ── */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.7);backdrop-filter:blur(8px);z-index:200;display:none;align-items:center;justify-content:center;}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:40px;width:100%;max-width:420px;margin:20px;position:relative;}
+.modal h2{font-size:24px;font-weight:900;margin-bottom:6px;}
+.modal p{font-size:14px;color:var(--muted);margin-bottom:28px;}
+.modal-close{position:absolute;top:16px;left:16px;background:transparent;border:none;color:var(--muted);font-size:20px;cursor:pointer;padding:4px 8px;}
+.tabs{display:flex;gap:0;margin-bottom:28px;background:var(--surface2);border-radius:10px;padding:4px;}
+.tab{flex:1;padding:10px;border:none;background:transparent;color:var(--muted);font-size:14px;font-weight:600;cursor:pointer;border-radius:8px;font-family:'Heebo',sans-serif;transition:all 0.2s;}
+.tab.active{background:var(--green);color:#080c14;}
+.form-group{margin-bottom:18px;}
+.form-label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px;}
+.form-input{width:100%;padding:13px 16px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;color:var(--text);font-size:15px;font-family:'Heebo',sans-serif;outline:none;transition:border 0.2s;}
+.form-input:focus{border-color:rgba(0,230,118,0.4);}
+.form-submit{width:100%;padding:14px;background:var(--green);color:#080c14;border:none;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer;font-family:'Heebo',sans-serif;transition:all 0.2s;margin-top:4px;}
+.form-submit:hover{background:var(--green2);}
+.form-error{color:var(--danger);font-size:13px;margin-top:8px;display:none;}
+
+/* ── DASHBOARD ── */
+#page-dashboard{background:var(--bg);}
+.dash-layout{display:grid;grid-template-columns:240px 1fr;min-height:calc(100vh - 72px);}
+.sidebar{background:var(--surface);border-left:1px solid var(--border);padding:24px 16px;}
+.sidebar-title{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-bottom:12px;padding:0 8px;}
+.nav-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;font-size:14px;color:var(--muted);cursor:pointer;transition:all 0.15s;margin-bottom:2px;}
+.nav-item:hover,.nav-item.active{background:rgba(0,230,118,0.08);color:var(--text);}
+.nav-item.active{color:var(--green);}
+.dash-content{padding:32px;}
+.dash-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:32px;}
+.dash-title{font-size:24px;font-weight:900;}
+.cards-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin-bottom:32px;}
+.kpi-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px;}
+.kpi-val{font-size:28px;font-weight:900;color:var(--green);}
+.kpi-label{font-size:12px;color:var(--muted);margin-top:4px;}
+
+/* ── PROPERTIES TABLE ── */
+.table-wrap{background:var(--surface);border:1px solid var(--border);border-radius:16px;overflow:hidden;margin-bottom:32px;}
+.table-header{padding:20px 24px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;}
+.table-title{font-size:16px;font-weight:700;}
+table{width:100%;border-collapse:collapse;}
+th{padding:12px 20px;text-align:right;font-size:12px;font-weight:600;color:var(--muted);border-bottom:1px solid var(--border);background:var(--surface2);}
+td{padding:14px 20px;font-size:14px;border-bottom:1px solid rgba(255,255,255,0.04);}
+tr:last-child td{border-bottom:none;}
+tr:hover td{background:rgba(255,255,255,0.02);}
+.grade{display:inline-block;width:32px;height:32px;line-height:32px;text-align:center;border-radius:8px;font-weight:800;font-size:13px;}
+.grade-A{background:rgba(0,230,118,0.15);color:var(--green);}
+.grade-B{background:rgba(21,101,192,0.2);color:#42a5f5;}
+.grade-C{background:rgba(255,152,0,0.15);color:#ffa726;}
+.yield-badge{background:rgba(0,230,118,0.1);color:var(--green);padding:4px 10px;border-radius:6px;font-weight:700;font-size:13px;}
+.below-badge{background:rgba(21,101,192,0.15);color:#42a5f5;padding:4px 10px;border-radius:6px;font-weight:600;font-size:12px;}
+.view-btn{padding:6px 14px;background:transparent;border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:12px;cursor:pointer;font-family:'Heebo',sans-serif;transition:all 0.15s;}
+.view-btn:hover{background:rgba(255,255,255,0.05);}
+
+/* ── CRITERIA FORM ── */
+.criteria-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:28px;margin-bottom:24px;}
+.criteria-title{font-size:16px;font-weight:700;margin-bottom:20px;}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;}
+.tag-select{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;}
+.city-tag{padding:7px 14px;border-radius:100px;border:1px solid var(--border);font-size:13px;cursor:pointer;background:transparent;color:var(--muted);font-family:'Heebo',sans-serif;transition:all 0.15s;}
+.city-tag.selected{background:rgba(0,230,118,0.1);border-color:rgba(0,230,118,0.3);color:var(--green);}
+
+/* ── ALERTS PAGE ── */
+.alerts-list{display:flex;flex-direction:column;gap:14px;}
+.alert-item{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px 24px;display:flex;justify-content:space-between;align-items:center;transition:border-color 0.15s;}
+.alert-item:hover{border-color:rgba(0,230,118,0.15);}
+.alert-info h3{font-size:16px;font-weight:700;margin-bottom:4px;}
+.alert-info p{font-size:13px;color:var(--muted);}
+.alert-meta{text-align:left;display:flex;flex-direction:column;gap:8px;align-items:flex-end;}
+.alert-time{font-size:12px;color:var(--muted);}
+.empty-state{text-align:center;padding:80px 24px;color:var(--muted);}
+.empty-icon{font-size:48px;margin-bottom:16px;}
+
+/* ── TOAST ── */
+.toast{position:fixed;bottom:24px;right:24px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px 20px;font-size:14px;z-index:300;transform:translateY(100px);opacity:0;transition:all 0.3s;max-width:320px;}
+.toast.show{transform:translateY(0);opacity:1;}
+.toast.success{border-color:rgba(0,230,118,0.3);}
+.toast.error{border-color:rgba(239,83,80,0.3);}
+
+/* ── LOADING ── */
+.spinner{width:20px;height:20px;border:2px solid rgba(255,255,255,0.1);border-top-color:var(--green);border-radius:50%;animation:spin 0.7s linear infinite;display:inline-block;vertical-align:middle;margin-left:8px;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* Scrollbar */
+::-webkit-scrollbar{width:6px;}
+::-webkit-scrollbar-track{background:var(--bg);}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="logo">Deal<span>Radar</span></div>
+  <div class="nav-btns" id="nav-btns">
+    <button class="btn btn-ghost btn-sm" onclick="openAuth('login')">התחברות</button>
+    <button class="btn btn-primary btn-sm" onclick="openAuth('register')">הרשמה חינם</button>
+  </div>
+  <div class="nav-btns" id="nav-user" style="display:none;">
+    <span id="nav-username" style="font-size:14px;color:var(--muted);margin-left:12px;"></span>
+    <button class="btn btn-ghost btn-sm" onclick="showDashboard()">דשבורד</button>
+    <button class="btn btn-ghost btn-sm" onclick="logout()">יציאה</button>
+  </div>
+</nav>
+
+<!-- ══════════════════ PAGE: HOME ══════════════════ -->
+<div id="page-home" class="page active">
+
+  <!-- Hero -->
+  <section class="hero">
+    <div class="hero-glow"></div>
+    <div class="badge"><span class="pulse"></span>פועל 24/7 בשבילך</div>
+    <h1>מצא את עסקת<br>הנדל"ן הבאה שלך<br><em>לפני כולם</em></h1>
+    <p class="hero-sub">DealRadar סורק אלפי נכסים ביום, מנתח תשואות, ומתריע כשנמצאת עסקה שעומדת בקריטריונים שלך.</p>
+    <div class="hero-cta">
+      <button class="btn btn-primary" style="font-size:16px;padding:14px 32px;" onclick="openAuth('register')">התחל בחינם →</button>
+      <button class="btn btn-ghost" style="font-size:16px;padding:14px 32px;" onclick="scrollTo('#features')">איך זה עובד</button>
+    </div>
+    <div class="alert-demo">
+      <div class="alert-price">₪1,850,000</div>
+      <div class="alert-loc">📍 3 חדרים · תל אביב, פלורנטין</div>
+      <div class="alert-stats">
+        <div class="alert-stat">
+          <div class="alert-stat-val">4.1%</div>
+          <div class="alert-stat-label">תשואה נטו</div>
+        </div>
+        <div class="alert-stat">
+          <div class="alert-stat-val">-8%</div>
+          <div class="alert-stat-label">מתחת לשוק</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Stats -->
+  <div class="stats-bar">
+    <div class="stat-item"><div class="stat-num">12,400+</div><div class="stat-label">נכסים נסרקים ביום</div></div>
+    <div class="stat-item"><div class="stat-num">3 דק'</div><div class="stat-label">מפרסום להתראה</div></div>
+    <div class="stat-item"><div class="stat-num">4.2%</div><div class="stat-label">תשואה ממוצעת שנמצאה</div></div>
+    <div class="stat-item"><div class="stat-num">2,000+</div><div class="stat-label">משקיעים פעילים</div></div>
+  </div>
+
+  <!-- Features -->
+  <section class="section" id="features">
+    <div class="section-tag">יכולות</div>
+    <div class="section-title">כל מה שצריך להצליח בנדל"ן</div>
+    <div class="features-grid">
+      <div class="feature"><div class="feature-icon">🔍</div><h3>סריקה אוטומטית</h3><p>סורק יד2, מדלן והומלס כל 3 דקות. לא תפספס שום עסקה.</p></div>
+      <div class="feature"><div class="feature-icon">📊</div><h3>ניתוח תשואה מיידי</h3><p>מחשב תשואה ברוטו ונטו, השוואה לשוק, וציון לכל נכס אוטומטית.</p></div>
+      <div class="feature"><div class="feature-icon">🔔</div><h3>התראות חכמות</h3><p>קבל התראה בוואטסאפ או מייל רק על עסקאות שעומדות בקריטריונים שלך.</p></div>
+      <div class="feature"><div class="feature-icon">🗺️</div><h3>מפת חום שכונתית</h3><p>ראה איפה התשואות הכי טובות בכל עיר לפי שכונה.</p></div>
+      <div class="feature"><div class="feature-icon">📈</div><h3>מגמות היסטוריות</h3><p>ראה איך המחירים השתנו ב-5 שנים אחרונות בכל אזור.</p></div>
+      <div class="feature"><div class="feature-icon">📄</div><h3>דוח PDF לבנק</h3><p>צור דוח ניתוח מקצועי בלחיצה אחת לצורך משכנתה.</p></div>
+    </div>
+  </section>
+
+  <!-- Pricing -->
+  <section class="section">
+    <div class="section-tag">תמחור</div>
+    <div class="section-title">שקוף ופשוט</div>
+    <div class="pricing-grid">
+      <div class="price-card">
+        <div class="price-name">בסיסי</div>
+        <div class="price-amount">₪99<small>/חודש</small></div>
+        <div class="price-features">
+          <div class="pf"><span class="pf-check">✓</span>עד 3 התראות ביום</div>
+          <div class="pf"><span class="pf-check">✓</span>סריקת 2 אזורים</div>
+          <div class="pf"><span class="pf-check">✓</span>התראות באימייל</div>
+        </div>
+        <button class="price-btn outline" onclick="openAuth('register')">התחל חינם</button>
+      </div>
+      <div class="price-card featured">
+        <div class="popular">הכי פופולרי</div>
+        <div class="price-name">פרו</div>
+        <div class="price-amount">₪249<small>/חודש</small></div>
+        <div class="price-features">
+          <div class="pf"><span class="pf-check">✓</span>התראות ללא הגבלה</div>
+          <div class="pf"><span class="pf-check">✓</span>סריקת כל הארץ</div>
+          <div class="pf"><span class="pf-check">✓</span>וואטסאפ + מייל</div>
+          <div class="pf"><span class="pf-check">✓</span>מפת חום + מגמות</div>
+          <div class="pf"><span class="pf-check">✓</span>דוח PDF לבנק</div>
+        </div>
+        <button class="price-btn primary" onclick="openAuth('register')">התחל חינם</button>
+      </div>
+      <div class="price-card">
+        <div class="price-name">סוכנויות</div>
+        <div class="price-amount">₪999<small>/חודש</small></div>
+        <div class="price-features">
+          <div class="pf"><span class="pf-check">✓</span>עד 10 משתמשים</div>
+          <div class="pf"><span class="pf-check">✓</span>לוח ניהול צוות</div>
+          <div class="pf"><span class="pf-check">✓</span>גישת API</div>
+          <div class="pf"><span class="pf-check">✓</span>תמיכת VIP</div>
+        </div>
+        <button class="price-btn outline" onclick="openAuth('register')">צור קשר</button>
+      </div>
+    </div>
+  </section>
+
+</div><!-- /page-home -->
+
+<!-- ══════════════════ PAGE: DASHBOARD ══════════════════ -->
+<div id="page-dashboard" class="page">
+  <div class="dash-layout">
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-title">ניווט</div>
+      <div class="nav-item active" onclick="showTab('tab-properties')" id="nav-properties">🏠 נכסים</div>
+      <div class="nav-item" onclick="showTab('tab-criteria')" id="nav-criteria">⚙️ קריטריונים</div>
+      <div class="nav-item" onclick="showTab('tab-alerts')" id="nav-alerts">🔔 התראות</div>
+      <div class="nav-item" onclick="showTab('tab-profile')" id="nav-profile">👤 פרופיל</div>
+      <div style="margin-top:auto;padding-top:24px;">
+        <div class="nav-item" onclick="logout()" style="color:var(--danger);">🚪 יציאה</div>
+      </div>
+    </aside>
+
+    <!-- Main content -->
+    <main class="dash-content">
+
+      <!-- TAB: Properties -->
+      <div id="tab-properties">
+        <div class="dash-header">
+          <div class="dash-title">נכסים מומלצים</div>
+          <button class="btn btn-primary btn-sm" onclick="loadProperties()">רענן ↻</button>
+        </div>
+        <div class="cards-row">
+          <div class="kpi-card"><div class="kpi-val" id="kpi-total">—</div><div class="kpi-label">נכסים בסריקה</div></div>
+          <div class="kpi-card"><div class="kpi-val" id="kpi-deals">—</div><div class="kpi-label">עסקאות מצוינות</div></div>
+          <div class="kpi-card"><div class="kpi-val" id="kpi-yield">—</div><div class="kpi-label">תשואה ממוצעת</div></div>
+          <div class="kpi-card"><div class="kpi-val" id="kpi-alerts">—</div><div class="kpi-label">התראות נשלחו</div></div>
+        </div>
+        <div class="table-wrap">
+          <div class="table-header">
+            <div class="table-title">נכסים אחרונים</div>
+            <div style="font-size:13px;color:var(--muted);" id="last-update">טוען...</div>
+          </div>
+          <div id="properties-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ציון</th><th>נכס</th><th>מחיר</th><th>תשואה</th><th>מתחת לשוק</th><th>שכ"ד משוער</th><th></th>
+                </tr>
+              </thead>
+              <tbody id="properties-tbody">
+                <tr><td colspan="7" style="text-align:center;padding:40px;color:var(--muted);">
+                  <div class="spinner"></div> טוען נכסים...
+                </td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB: Criteria -->
+      <div id="tab-criteria" style="display:none;">
+        <div class="dash-header">
+          <div class="dash-title">הקריטריונים שלי</div>
+        </div>
+        <div class="criteria-card">
+          <div class="criteria-title">הגדר קריטריונים לחיפוש</div>
+          <div class="form-group">
+            <div class="form-label">ערים</div>
+            <div class="tag-select" id="cities-select">
+              <button class="city-tag selected" data-city="תל אביב">תל אביב</button>
+              <button class="city-tag" data-city="ירושלים">ירושלים</button>
+              <button class="city-tag" data-city="חיפה">חיפה</button>
+              <button class="city-tag" data-city="ראשון לציון">ראשון לציון</button>
+              <button class="city-tag" data-city="נתניה">נתניה</button>
+              <button class="city-tag" data-city="פתח תקווה">פתח תקווה</button>
+              <button class="city-tag" data-city="באר שבע">באר שבע</button>
+              <button class="city-tag" data-city="אשדוד">אשדוד</button>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">חדרים מינימום</label>
+              <input type="number" class="form-input" id="min-rooms" value="2" min="1" max="10">
+            </div>
+            <div class="form-group">
+              <label class="form-label">חדרים מקסימום</label>
+              <input type="number" class="form-input" id="max-rooms" value="5" min="1" max="10">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">מחיר מקסימום (₪)</label>
+              <input type="number" class="form-input" id="max-price" value="3000000" step="100000">
+            </div>
+            <div class="form-group">
+              <label class="form-label">תשואה מינימלית (%)</label>
+              <input type="number" class="form-input" id="min-yield" value="3" min="0" max="20" step="0.5">
+            </div>
+          </div>
+          <button class="btn btn-primary" onclick="saveCriteria()">שמור קריטריונים</button>
+        </div>
+        <div id="saved-criteria"></div>
+      </div>
+
+      <!-- TAB: Alerts -->
+      <div id="tab-alerts" style="display:none;">
+        <div class="dash-header">
+          <div class="dash-title">היסטוריית התראות</div>
+        </div>
+        <div id="alerts-list" class="alerts-list">
+          <div class="empty-state">
+            <div class="empty-icon">🔔</div>
+            <div>עדיין אין התראות</div>
+            <div style="font-size:13px;margin-top:8px;color:var(--muted);">הגדר קריטריונים וההתראות יופיעו כאן</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB: Profile -->
+      <div id="tab-profile" style="display:none;">
+        <div class="dash-header"><div class="dash-title">הפרופיל שלי</div></div>
+        <div class="criteria-card">
+          <div id="profile-info" style="font-size:15px;line-height:2;">טוען...</div>
+          <div style="margin-top:24px;">
+            <div class="price-name" style="margin-bottom:8px;">תוכנית נוכחית</div>
+            <div style="font-size:22px;font-weight:900;color:var(--green);" id="user-plan">—</div>
+          </div>
+          <button class="btn btn-primary" style="margin-top:24px;" onclick="showToast('בקרוב תוסף אפשרות שדרוג! 🚀','success')">שדרג תוכנית</button>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<!-- ══════════════════ AUTH MODAL ══════════════════ -->
+<div class="modal-overlay" id="auth-modal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeAuth()">✕</button>
+    <h2 id="auth-title">ברוך הבא</h2>
+    <p id="auth-sub">הצטרף לאלפי משקיעים שמוצאים עסקאות לפני כולם</p>
+    <div class="tabs">
+      <button class="tab active" id="tab-login" onclick="switchTab('login')">התחברות</button>
+      <button class="tab" id="tab-register" onclick="switchTab('register')">הרשמה</button>
+    </div>
+    <div id="login-form">
+      <div class="form-group"><label class="form-label">אימייל</label><input type="email" class="form-input" id="login-email" placeholder="your@email.com"></div>
+      <div class="form-group"><label class="form-label">סיסמה</label><input type="password" class="form-input" id="login-password" placeholder="••••••••"></div>
+      <div class="form-error" id="login-error"></div>
+      <button class="form-submit" onclick="doLogin()">התחבר</button>
+    </div>
+    <div id="register-form" style="display:none;">
+      <div class="form-group"><label class="form-label">שם מלא</label><input type="text" class="form-input" id="reg-name" placeholder="ישראל ישראלי"></div>
+      <div class="form-group"><label class="form-label">אימייל</label><input type="email" class="form-input" id="reg-email" placeholder="your@email.com"></div>
+      <div class="form-group"><label class="form-label">סיסמה</label><input type="password" class="form-input" id="reg-password" placeholder="לפחות 8 תווים"></div>
+      <div class="form-error" id="reg-error"></div>
+      <button class="form-submit" onclick="doRegister()">צור חשבון</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+const API = 'https://dealrader-server.fly.dev';
+let token = localStorage.getItem('dr_token');
+let currentUser = JSON.parse(localStorage.getItem('dr_user') || 'null');
+
+// ── Init ──
+if (token && currentUser) {
+  showUserNav();
+}
+
+// ── Navigation ──
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+}
+
+function showTab(tabId) {
+  document.querySelectorAll('[id^="tab-"]').forEach(t => {
+    if (!t.id.startsWith('tab-login') && !t.id.startsWith('tab-register')) {
+      t.style.display = 'none';
+    }
+  });
+  document.getElementById(tabId).style.display = 'block';
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  const navId = 'nav-' + tabId.replace('tab-', '');
+  const navEl = document.getElementById(navId);
+  if (navEl) navEl.classList.add('active');
+}
+
+function scrollTo(selector) {
+  document.querySelector(selector)?.scrollIntoView({ behavior: 'smooth' });
+}
+
+function showDashboard() {
+  showPage('dashboard');
+  loadProperties();
+  loadProfile();
+}
+
+function showUserNav() {
+  document.getElementById('nav-btns').style.display = 'none';
+  document.getElementById('nav-user').style.display = 'flex';
+  if (currentUser) document.getElementById('nav-username').textContent = currentUser.name || currentUser.email;
+}
+
+// ── Auth Modal ──
+function openAuth(mode = 'login') {
+  document.getElementById('auth-modal').classList.add('open');
+  switchTab(mode);
+}
+function closeAuth() {
+  document.getElementById('auth-modal').classList.remove('open');
+}
+function switchTab(mode) {
+  document.getElementById('login-form').style.display = mode === 'login' ? 'block' : 'none';
+  document.getElementById('register-form').style.display = mode === 'register' ? 'block' : 'none';
+  document.getElementById('tab-login').classList.toggle('active', mode === 'login');
+  document.getElementById('tab-register').classList.toggle('active', mode === 'register');
+}
+
+// ── Login ──
+async function doLogin() {
+  const email = document.getElementById('login-email').value;
+  const password = document.getElementById('login-password').value;
+  const errEl = document.getElementById('login-error');
+  errEl.style.display = 'none';
+
+  try {
+    const res = await fetch(`${API}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'שגיאה');
+    saveAuth(data.token, data.user);
+    closeAuth();
+    showToast('ברוך הבא! 👋', 'success');
+    showDashboard();
+  } catch (e) {
+    errEl.textContent = e.message;
+    errEl.style.display = 'block';
+  }
+}
+
+// ── Register ──
+async function doRegister() {
+  const name = document.getElementById('reg-name').value;
+  const email = document.getElementById('reg-email').value;
+  const password = document.getElementById('reg-password').value;
+  const errEl = document.getElementById('reg-error');
+  errEl.style.display = 'none';
+
+  try {
+    const res = await fetch(`${API}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, email, password })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'שגיאה');
+    saveAuth(data.token, data.user);
+    closeAuth();
+    showToast('נרשמת בהצלחה! 🎉', 'success');
+    showDashboard();
+  } catch (e) {
+    errEl.textContent = e.message;
+    errEl.style.display = 'block';
+  }
+}
+
+function saveAuth(t, user) {
+  token = t;
+  currentUser = user;
+  localStorage.setItem('dr_token', t);
+  localStorage.setItem('dr_user', JSON.stringify(user));
+  showUserNav();
+}
+
+function logout() {
+  token = null;
+  currentUser = null;
+  localStorage.removeItem('dr_token');
+  localStorage.removeItem('dr_user');
+  document.getElementById('nav-btns').style.display = 'flex';
+  document.getElementById('nav-user').style.display = 'none';
+  showPage('home');
+  showToast('התנתקת בהצלחה', 'success');
+}
+
+// ── Load Properties ──
+async function loadProperties() {
+  if (!token) return;
+  try {
+    const res = await fetch(`${API}/api/properties?page=1`, {
+      headers: { 'Authorization': 'Bearer ' + token }
+    });
+    const data = await res.json();
+    renderProperties(data.items || []);
+    document.getElementById('kpi-total').textContent = (data.total || 0).toLocaleString();
+    document.getElementById('kpi-deals').textContent = (data.items || []).filter(p => p.score >= 60).length;
+    const avgYield = (data.items || []).reduce((s, p) => s + (p.annualYield || 0), 0) / ((data.items || []).length || 1);
+    document.getElementById('kpi-yield').textContent = avgYield.toFixed(1) + '%';
+    document.getElementById('last-update').textContent = 'עודכן: ' + new Date().toLocaleTimeString('he-IL');
+  } catch (e) {
+    document.getElementById('properties-tbody').innerHTML = `<tr><td colspan="7" style="text-align:center;padding:40px;color:var(--muted);">לא ניתן לטעון נכסים. בדוק חיבור לשרת.</td></tr>`;
+  }
+}
+
+function renderProperties(items) {
+  const tbody = document.getElementById('properties-tbody');
+  if (!items.length) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:60px;color:var(--muted);"><div class="empty-icon">🏠</div><br>אין נכסים עדיין. הסריקה תתחיל בקרוב.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = items.map(p => {
+    const grade = p.grade || 'C';
+    const gradeClass = grade.startsWith('A') ? 'grade-A' : grade.startsWith('B') ? 'grade-B' : 'grade-C';
+    return `
+    <tr>
+      <td><span class="grade ${gradeClass}">${grade}</span></td>
+      <td><strong>${p.rooms || '?'} חדרים</strong><br><span style="font-size:12px;color:var(--muted)">${p.city || ''}${p.neighborhood ? ', ' + p.neighborhood : ''}</span></td>
+      <td>₪${(p.price || 0).toLocaleString('he-IL')}</td>
+      <td><span class="yield-badge">${(p.annualYield || 0).toFixed(1)}%</span></td>
+      <td>${p.belowMarketPct > 0 ? `<span class="below-badge">-${p.belowMarketPct.toFixed(0)}%</span>` : '—'}</td>
+      <td>₪${(p.estimatedRent || 0).toLocaleString('he-IL')}</td>
+      <td><a href="${p.url || '#'}" target="_blank"><button class="view-btn">צפה →</button></a></td>
+    </tr>`;
+  }).join('');
+}
+
+// ── Load Profile ──
+async function loadProfile() {
+  if (!token) return;
+  try {
+    const res = await fetch(`${API}/api/me`, {
+      headers: { 'Authorization': 'Bearer ' + token }
+    });
+    const data = await res.json();
+    const u = data.user || {};
+    document.getElementById('profile-info').innerHTML = `
+      <div><strong>שם:</strong> ${u.name || '—'}</div>
+      <div><strong>אימייל:</strong> ${u.email || '—'}</div>
+      <div><strong>התראות שנשלחו:</strong> ${u.alertsCount || 0}</div>
+    `;
+    document.getElementById('user-plan').textContent = { free: 'חינמי', basic: 'בסיסי', pro: 'פרו', agency: 'סוכנות' }[u.plan] || u.plan || '—';
+    document.getElementById('kpi-alerts').textContent = u.alertsCount || 0;
+  } catch (e) {}
+}
+
+// ── Criteria ──
+document.querySelectorAll('.city-tag').forEach(btn => {
+  btn.addEventListener('click', () => btn.classList.toggle('selected'));
+});
+
+async function saveCriteria() {
+  if (!token) return openAuth('login');
+  const cities = [...document.querySelectorAll('.city-tag.selected')].map(b => b.dataset.city);
+  const body = {
+    cities,
+    minRooms: parseFloat(document.getElementById('min-rooms').value),
+    maxRooms: parseFloat(document.getElementById('max-rooms').value),
+    maxPrice: parseInt(document.getElementById('max-price').value),
+    minYield: parseFloat(document.getElementById('min-yield').value),
+  };
+  try {
+    const res = await fetch(`${API}/api/criteria`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+      body: JSON.stringify(body)
+    });
+    if (res.ok) showToast('קריטריונים נשמרו! ✅', 'success');
+    else showToast('שגיאה בשמירה', 'error');
+  } catch (e) {
+    showToast('שגיאת חיבור', 'error');
+  }
+}
+
+// ── Toast ──
+function showToast(msg, type = 'success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show ' + type;
+  setTimeout(() => t.classList.remove('show'), 3500);
+}
+
+// Close modal on overlay click
+document.getElementById('auth-modal').addEventListener('click', function(e) {
+  if (e.target === this) closeAuth();
+});
+</script>
+</body>
+</html>
